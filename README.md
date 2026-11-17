@@ -324,7 +324,7 @@ One case where a group is not read: while the agent is waiting on a permission r
 
 ## Steering a running turn
 
-A comment written while the agent is working does not wait for it to finish. It goes to the turn already running, which takes it at its next step — after the tool call or the reply it was part-way through — and answers it as part of that same turn. This is what Claude Code does with a message typed at its prompt mid-turn, and it is what happens here by default. Nothing has to be configured and there is nothing to write:
+A comment written while the agent is working does not wait for it to finish. It goes to the turn already running, which takes it at its next step — after the tool call or the reply it was part-way through — and answers it as part of that same turn. Until that next step comes it is queued, and a turn deep in a tool call that runs for minutes is queued for all of them, so [the web view](#seeing-what-is-running) says which of the two it is. This is what Claude Code does with a message typed at its prompt mid-turn, and it is what happens here by default. Nothing has to be configured and there is nothing to write:
 
 ```
 @my-bot actually, check the release branch too
@@ -335,6 +335,8 @@ The turn goes on answering under the comment that started it, so a mention steer
 Where that leaves the steering comment out of sight of the answer — another GitHub review thread, another discussion comment, another Linear thread — it gets a line back pointing at where the answer will appear, because nothing else would show that it landed:
 
 > The agent is already working on an earlier comment, so it picked this up as part of that. Its reply lands there rather than here: https://github.com/acme/widgets/pull/7#discussion_r100
+
+The row for that conversation says `Sent into this turn 20s ago by lily — queued, not read yet` while the CLI is still holding it, and `taken up` once the turn has folded it in. `--replay-user-messages` is what makes the difference knowable: the CLI hands a message back at the moment it takes it up, and that is the only word that it ever got there. Stopping the turn throws away whatever is still queued, so the thread is told what went with it rather than left to wonder.
 
 That notice is all the steering comment gets, and it is posted only when there is somewhere else to point at. A Slack thread, a GitHub issue or pull request conversation, and a commit are each answered as a whole, so a comment steered into a turn in one of those is already in the thread the answer is coming to: nothing is posted there, and the answer arriving is what shows it landed. So is a GitHub review comment steered into a turn that started in the same review thread — an answer to a review comment is posted as a reply in the thread that comment is in, which is the thread this one is reading — and so is a Linear comment steered into a turn that started in the same thread on the ticket. Both hold as long as [the payload](#forking-a-review-thread) says which thread the two comments are in. Where it does not, the pointer is posted anyway.
 
@@ -627,6 +629,7 @@ One row per conversation — a process that is running a [forked review thread](
 | The title, linked                         | The issue or PR title, or the Slack channel and the moment that thread started. The link is the comment that most recently mentioned the bot there. |
 | `Working for 2m 14s on Agent, 11m in`     | How long this turn has run, what it was last busy with, and how many comments were [steered](#steering-a-running-turn) into it.       |
 | `Waiting on Bash for 40s`                 | Which tool, or a question it asked, and how long it has been waiting for somebody to answer in the thread.                            |
+| `Sent into this turn 20s ago by lily`     | A comment written into the turn while it works, and whether the CLI has taken it up yet or is still holding it queued.                |
 | What it was last asked                    | The words of the mention that most recently reached it, on one line and cut short.                                                    |
 | The model and effort                      | The thread's own, including whatever a [`[model=...]` group](#settings-a-thread-can-change) has changed them to.                      |
 | `3 turns of 5 mentions`, `1 queued`       | What this process has done since it started, and how many mentions are waiting for a turn of their own.                               |

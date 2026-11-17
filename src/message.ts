@@ -404,8 +404,10 @@ export function steeredNotice(
 }
 
 /** Posted once a turn somebody called off has actually stopped. */
-export function interruptedNotice(): string {
-  return "Stopped, as asked.";
+export function interruptedNotice(dropped: { author: string; asked: string }[] = []): string {
+  if (dropped.length === 0) return "Stopped, as asked.";
+  const each = dropped.map((one) => `${one.author}: ${inlineCode(one.asked)}`).join("\n");
+  return `Stopped, as asked. ${dropped.length === 1 ? "One message" : `${dropped.length} messages`} sent into that turn had not reached the agent yet, and stopping threw ${dropped.length === 1 ? "it" : "them"} away:\n\n${each}\n\nSay ${dropped.length === 1 ? "it" : "them"} again and ${dropped.length === 1 ? "it" : "they"} will run as a turn of ${dropped.length === 1 ? "its" : "their"} own.`;
 }
 
 /** Posted when an interrupt found nothing to stop, which a turn that finished on its own moments earlier will do. */

@@ -127,6 +127,15 @@ const EVENTS: Record<string, RawEvent> = {
     session_id: "d1e80829-b4a5-43f5-80dd-b4bf454fff59",
     uuid: "bdd3fa07-74c5-4af9-b38d-672bc90eef03",
   },
+  replayedMessage: {
+    type: "user",
+    isReplay: true,
+    message: { role: "user", content: [{ type: "text", text: "STEER-MARKER: also say the word pineapple when you are done." }] },
+    session_id: "f1e89d14",
+    parent_tool_use_id: null,
+    uuid: "a9b41a43-544b-4f17-8595-0695fac662df",
+    timestamp: "2026-11-17T22:52:17.000Z",
+  },
   cancel: { type: "control_cancel_request", request_id: "e344effc-ae25-4db4-b49b-728131ec85a3" },
   controlResponse: { type: "control_response", response: { subtype: "success", request_id: "mfc-1", response: { commands: [] } } },
   controlError: { type: "control_response", response: { subtype: "error", request_id: "mfc-2", error: "unknown subtype" } },
@@ -398,6 +407,13 @@ describe("recognizing what claude says", () => {
     strictEqual(beat.toolName, "Agent");
     strictEqual(beat.toolUseId, "toolu_01SfPhhGPCCbyvV2UoPxGbpv");
     strictEqual(beat.elapsedSeconds, 660);
+  });
+
+  it("reads a message handed back as taken up", () => {
+    const taken = only(EVENTS["replayedMessage"] as RawEvent);
+    strictEqual(taken.kind, "message-taken");
+    if (taken.kind !== "message-taken") return;
+    match(taken.text, /STEER-MARKER/);
   });
 
   it("tells a question apart from a permission request", () => {

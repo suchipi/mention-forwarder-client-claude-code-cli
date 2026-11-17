@@ -35,6 +35,19 @@ export type Arrival = {
   text: string;
 };
 
+/**
+ * One of those written into a turn already running. The CLI holds it until that
+ * turn's next step, so it stays queued until `--replay-user-messages` hands it
+ * back, and an interrupt throws away whatever is still queued.
+ */
+type Steer = Arrival & {
+  /** Exactly what was written to the CLI, which is what the replay comes back as. */
+  sent: string;
+  /** When that happened, which is not `at`: that is when the mention reached this program. */
+  sentAt: number;
+  takenUp: boolean;
+};
+
 /** A turn the CLI is running, and where its output goes. */
 type Turn = {
   mention: Mention;
@@ -44,7 +57,7 @@ type Turn = {
   /** Set when somebody in the thread called this turn off, so its abrupt end is not reported as a failure. */
   interrupted: boolean;
   /** The mentions that reached this turn while it was already running, oldest first. */
-  steers: Arrival[];
+  steers: Steer[];
   /** The tool the CLI last said was still running, which is all a quiet turn offers the web view. */
   running: { tool: string; elapsedSeconds: number; toolUseId: string } | undefined;
   /** Whether this turn is a `/compact`, which the model never sees and never answers. */
@@ -115,7 +128,7 @@ export type ConversationSnapshot = {
         startedAt: string;
         url: string;
         author: string;
-        steers: Arrival[];
+        steers: (Arrival & { takenUp: boolean })[];
         /** What it has been busy with, where the CLI has said. A turn says nothing else while it works. */
         running: { tool: string; elapsedSeconds: number } | undefined;
       }
@@ -539,6 +552,10 @@ export function createConversation({
         log.debug("background tasks", { running: signal.running });
         break;
 
+      case "message-taken":
+        markTakenUp(signal.text);
+        break;
+
       case "tool-progress":
         if (turn !== undefined)
           turn.running = { tool: signal.toolName, elapsedSeconds: signal.elapsedSeconds, toolUseId: signal.toolUseId };
@@ -729,7 +746,15 @@ export function createConversation({
     }
 
     if (finished.interrupted) {
-      post(say.interruptedNotice());
+      // Whatever was still queued went with the turn: `cancel_queued` is what
+      // stopping promptly costs, and nobody would otherwise know it was dropped.
+      post(
+        say.interruptedNotice(
+          finished.steers
+            .filter((one) => !one.takenUp)
+            .map((one) => ({ author: one.author, asked: asOneLine(one.text) })),
+        ),
+      );
     } else if (finished.compacting && end.ok) {
       post(say.compactedNotice(finished.compacted));
     } else if (!end.ok) {
@@ -930,7 +955,16 @@ export function createConversation({
     const running = turn;
     if (running === undefined) return;
 
-    running.steers.push({ at: mention.receivedAt, author: mention.author, url: mention.url, text: body });
+    const sent = say.steerMessage(mention, body);
+    running.steers.push({
+      at: mention.receivedAt,
+      author: mention.author,
+      url: mention.url,
+      text: body === "" ? say.spokenText(mention) : body,
+      sent,
+      sentAt: Date.now(),
+      takenUp: false,
+    });
     log.info("steering the running turn", {
       id: mention.id,
       steers: running.steers.length,
@@ -940,7 +974,24 @@ export function createConversation({
     // which on GitHub is a different review thread from the one that asked.
     const notice = say.steeredNotice(running.mention, mention);
     if (notice !== undefined) reply.append(mention.replyFile, notice);
-    claude?.send(say.steerMessage(mention, body));
+    claude?.send(sent);
+  }
+
+  /**
+   * Marks the steer the CLI has just taken up. Matched on the words where it can
+   * be, and otherwise on the oldest one still waiting: a steer shown as queued
+   * forever would be read as lost, which is the thing this is here to stop.
+   */
+  function markTakenUp(text: string): void {
+    const waitingOn = turn?.steers.filter((one) => !one.takenUp) ?? [];
+    if (waitingOn.length === 0) return;
+    const one = waitingOn.find((each) => each.sent.trim() === text.trim()) ?? waitingOn[0];
+    if (one === undefined) return;
+    one.takenUp = true;
+    log.info("the turn has taken up a message sent into it", {
+      author: one.author,
+      queuedForMs: Date.now() - one.sentAt,
+    });
   }
 
   /**
@@ -1268,7 +1319,7 @@ export function createConversation({
                 startedAt: turn.startedAt,
                 url: turn.mention.url,
                 author: turn.mention.author,
-                steers: turn.steers,
+                steers: turn.steers.map(({ at, author, url, text, takenUp }) => ({ at, author, url, text, takenUp })),
                 running: turn.running,
               },
         parked:

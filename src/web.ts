@@ -351,6 +351,12 @@ function asList(value) {
   return Array.isArray(value) ? value : [];
 }
 
+/** What a mention says, on the one line a row has for it. */
+function oneLine(text) {
+  const flat = String(text || "").replace(/\s+/g, " ").trim();
+  return flat.length <= 120 ? flat : flat.slice(0, 120).trimEnd() + "\u2026";
+}
+
 function day(iso) {
   const parsed = Date.parse(iso);
   if (!Number.isFinite(parsed)) return "";
@@ -388,6 +394,18 @@ const PAGE = `<!doctype html>
     color: var(--dim);
     font-size: .85rem;
     overflow-wrap: anywhere;
+  }
+  .sent {
+    margin: .45rem 0 0;
+    padding-left: .6rem;
+    border-left: 2px solid var(--line);
+    color: var(--dim);
+    font-size: .85rem;
+    overflow-wrap: anywhere;
+  }
+  .sent.waiting {
+    border-left-color: var(--waiting);
+    color: var(--text);
   }
 </style>
 </head>
@@ -447,6 +465,12 @@ function card(one) {
 
   item.append(element("p", "doing", doing(one)));
   if (one.thread && one.thread.asked) item.append(element("p", "asked", one.thread.asked));
+  for (const steer of asList(one.turn ? one.turn.steers : [])) {
+    const state = steer.takenUp ? "taken up" : "queued, not read yet";
+    item.append(
+      element("p", "sent" + (steer.takenUp ? "" : " waiting"), "Sent into this turn " + since(steer.at) + " ago by " + steer.author + " \u2014 " + state + ": " + oneLine(steer.text)),
+    );
+  }
 
   const meta = element("p", "meta");
   const bits = [];
@@ -912,7 +936,9 @@ function unwritten(conversation) {
   const steered = asList(conversation && conversation.turn ? conversation.turn.steers : []);
   const queued = asList(conversation && conversation.queued ? conversation.queued : []);
   const all = steered
-    .map(function (mention) { return { mention: mention, why: "steered into this turn" }; })
+    .map(function (mention) {
+      return { mention: mention, why: mention.takenUp ? "steered into this turn" : "steered into this turn, not read yet" };
+    })
     .concat(queued.map(function (mention) { return { mention: mention, why: "waiting for a turn of its own" }; }));
   return all.filter(function (entry) {
     const needle = entry.mention.url || entry.mention.text;

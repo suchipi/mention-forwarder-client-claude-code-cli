@@ -94,6 +94,9 @@ function buildArgs(options: ClaudeOptions, sessionId: string | undefined): strin
     "--verbose",
     "--permission-prompt-tool",
     "stdio",
+    // Handed back when the CLI takes a message up, which for one written into a
+    // running turn is the only word that it ever got there.
+    "--replay-user-messages",
   ];
 
   // `--resume` takes an optional value, so it has to be joined with `=` to bind.

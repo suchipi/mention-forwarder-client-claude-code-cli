@@ -41,6 +41,13 @@ export type Signal =
    */
   | { kind: "tool-progress"; toolUseId: string; toolName: string; elapsedSeconds: number }
   /**
+   * A message this program sent, handed back by `--replay-user-messages` at the
+   * moment the CLI takes it up rather than when it arrives. A message written
+   * into a turn already running waits for that turn's next step, so until this
+   * comes back nobody can say whether the agent has seen it.
+   */
+  | { kind: "message-taken"; text: string }
+  /**
    * How many background tasks the CLI has running, republished in full whenever
    * one starts or finishes. Finishing one is what prompts the agent again, so a
    * turn that ends while any are left is one it can still be brought back to.

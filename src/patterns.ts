@@ -276,6 +276,24 @@ const assistantMessage: Rule = {
   },
 };
 
+/**
+ * A message of ours the CLI has taken up, echoed back by `--replay-user-messages`.
+ * It is a `user` event like a tool result, so this is tried first; only a replay
+ * carries `isReplay`.
+ */
+const replayedMessage: Rule = {
+  name: "user-message/replay",
+  shape: `{"type":"user","isReplay":true,"message":{"content":[{"type":"text","text":…}]}}`,
+  match(event) {
+    if (event["type"] !== "user" || event["isReplay"] !== true) return null;
+    const text = list(record(event["message"])["content"])
+      .map((raw) => str(record(raw)["text"]) ?? "")
+      .join("")
+      .trim();
+    return text === "" ? [] : [{ kind: "message-taken", text }];
+  },
+};
+
 const toolResults: Rule = {
   name: "user-message/tool-results",
   shape: `{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":…,"is_error":…}]}}`,
@@ -411,6 +429,7 @@ export const DEFAULT_RULES: readonly Rule[] = [
   compactBoundary,
   backgroundTasks,
   assistantMessage,
+  replayedMessage,
   toolResults,
   result,
   rateLimit,

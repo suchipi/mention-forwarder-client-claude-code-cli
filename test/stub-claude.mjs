@@ -59,6 +59,18 @@ function emitInit() {
   });
 }
 
+// What --replay-user-messages does: hands a message back when the turn takes it
+// up, which for one sent into a running turn is later than when it arrived.
+function emitReplay(text) {
+  out({
+    type: "user",
+    isReplay: true,
+    message: { role: "user", content: [{ type: "text", text }] },
+    parent_tool_use_id: null,
+    session_id: sessionId,
+  });
+}
+
 function emitText(text) {
   out({
     type: "assistant",
@@ -345,7 +357,9 @@ function runTurn(text) {
   // Holds the answer until something is steered in, so the test never races it.
   if (scenario === "steer" && turns === 1) {
     pendingAnswer = answer;
-    setTimeout(answer, STEER_BACKSTOP_MS).unref();
+    // The backstop is there so a mis-wired test fails rather than hangs. A test
+    // that deliberately holds a message queued has to outlive it.
+    if (process.env.CLAUDE_STUB_QUEUE_MS === undefined) setTimeout(answer, STEER_BACKSTOP_MS).unref();
     return;
   }
   if (scenario === "slow") setTimeout(answer, 300);
@@ -454,7 +468,20 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       if (process.env.CLAUDE_STUB_STEERS !== undefined) {
         appendFileSync(process.env.CLAUDE_STUB_STEERS, `${text}\n---\n`);
       }
-      pendingAnswer?.();
+      // A real turn takes it up at its next step. CLAUDE_STUB_QUEUE_MS is how
+      // long this one makes that step wait, so a test can see it queued.
+      const held = Number(process.env.CLAUDE_STUB_QUEUE_MS ?? 0);
+      const take = () => {
+        emitReplay(text);
+        // A real turn goes on working after it folds a message in, which is what
+        // leaves the view a moment to show it as taken up rather than queued.
+        if (held > 0) setTimeout(() => pendingAnswer?.(), 2500).unref();
+        else pendingAnswer?.();
+      };
+      // Held means still queued: the agent has not reached the step that folds
+      // it in, so the turn goes on exactly as it was.
+      if (held > 0) setTimeout(take, held).unref();
+      else take();
       return;
     }
     // A message that is nothing but a slash command is the command itself, which
@@ -463,6 +490,7 @@ createInterface({ input: process.stdin }).on("line", (line) => {
       runCompaction();
       return;
     }
+    emitReplay(text);
     runTurn(text);
   }
 });

@@ -1420,6 +1420,57 @@ describe("driving the claude CLI", () => {
     await session.end();
   });
 
+  it("lists a message sent into a running turn as queued, then as taken up", async () => {
+    const dir = workspace();
+    const port = await freePort();
+    const session = start({
+      dir,
+      scenario: "steer",
+      env: { CLAUDE_STUB_QUEUE_MS: "4000" },
+      args: ["--no-state", "--web-port", String(port)],
+    });
+
+    try {
+      const first = session.send("start something long");
+      await waitForRow(port, (one) => one.turn !== undefined);
+      session.send("are you stuck?", "b");
+
+      // Queued is the state nobody could see before: the CLI has it and the
+      // agent has not reached the step that folds it in.
+      const queued = await waitForRow(port, (one) => (one.turn?.steers.length ?? 0) > 0);
+      strictEqual(queued.turn?.steers[0]?.takenUp, false);
+      strictEqual(queued.turn?.steers[0]?.text, "are you stuck?");
+      strictEqual(queued.turn?.steers[0]?.author, "suchipi");
+
+      const taken = await waitForRow(port, (one) => one.turn?.steers.some((each) => each.takenUp) === true);
+      strictEqual(taken.turn?.steers[0]?.takenUp, true);
+
+      await session.waitFor(first, "stub answered");
+    } finally {
+      await session.end();
+    }
+  });
+
+  it("says what stopping threw away, when a message had not reached the agent yet", async () => {
+    const dir = workspace();
+    const session = start({
+      dir,
+      scenario: "steer",
+      env: { CLAUDE_STUB_QUEUE_MS: "60000" },
+      args: ["--no-state"],
+    });
+
+    session.send("start something long");
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    session.send("are you stuck?", "b");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+
+    const stopped = await session.waitFor(session.send("[stop]", "c"), "Stopped");
+    match(stopped, /had not reached the agent yet/);
+    match(stopped, /are you stuck\?/);
+    await session.end();
+  });
+
   it("records raw events when asked to", async () => {
     const dir = workspace();
     const record = join(dir, "events.jsonl");
@@ -1496,9 +1547,11 @@ describe("driving the claude CLI", () => {
         (row) => row.queued.length > 1 && (row.turn?.steers.length ?? 0) > 1,
       );
       const at = "2026-08-22T00:00:00.000Z";
+      // Taken up, and still not in the transcript: the CLI writes a message down
+      // when it passes it to the model, which is later again.
       deepStrictEqual(one.turn?.steers, [
-        { at, author: "suchipi", url: "https://example.com/issues/1#c2", text: "and look at this too" },
-        { at, author: "suchipi", url: "https://example.com/issues/1#c3", text: "and at this" },
+        { at, author: "suchipi", url: "https://example.com/issues/1#c2", text: "and look at this too", takenUp: true },
+        { at, author: "suchipi", url: "https://example.com/issues/1#c3", text: "and at this", takenUp: true },
       ]);
       deepStrictEqual(one.queued, [
         { at, author: "suchipi", url: "https://example.com/issues/1#c4", text: "[effort=turbo] first in the queue" },
@@ -1870,7 +1923,7 @@ type Listed = {
   mentions: number;
   turns: number;
   queued: Arrival[];
-  turn?: { steers: Arrival[] };
+  turn?: { steers: (Arrival & { takenUp: boolean })[] };
   thread?: { platform: string; title: string; url: string; asked: string };
 };
 

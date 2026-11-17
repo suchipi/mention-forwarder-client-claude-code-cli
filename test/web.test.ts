@@ -44,7 +44,15 @@ const entry: LiveConversation = {
     startedAt: "2026-08-22T00:00:01.000Z",
     url: "https://example.com/issues/7#c1",
     author: "suchipi",
-    steers: [{ at: "2026-08-22T00:00:02.000Z", author: "brendanlacroix", url: "https://example.com/issues/7#c2", text: "and the other one" }],
+    steers: [
+      {
+        at: "2026-08-22T00:00:02.000Z",
+        author: "brendanlacroix",
+        url: "https://example.com/issues/7#c2",
+        text: "and the other one",
+        takenUp: false,
+      },
+    ],
     running: { tool: "Agent", elapsedSeconds: 660 },
   },
   parked: { tool: "Write", isQuestion: false, since: "2026-08-22T00:00:04.000Z" },
