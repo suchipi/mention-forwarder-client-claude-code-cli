@@ -45,6 +45,8 @@ type Turn = {
   interrupted: boolean;
   /** The mentions that reached this turn while it was already running, oldest first. */
   steers: Arrival[];
+  /** The tool the CLI last said was still running, which is all a quiet turn offers the web view. */
+  running: { tool: string; elapsedSeconds: number; toolUseId: string } | undefined;
   /** Whether this turn is a `/compact`, which the model never sees and never answers. */
   compacting: boolean;
   /** How that compaction went, as the CLI reported it on the way to ending the turn. */
@@ -108,7 +110,16 @@ export type ConversationSnapshot = {
   effort: string | undefined;
   state: "idle" | "running" | "waiting";
   thread: Thread | undefined;
-  turn: { startedAt: string; url: string; author: string; steers: Arrival[] } | undefined;
+  turn:
+    | {
+        startedAt: string;
+        url: string;
+        author: string;
+        steers: Arrival[];
+        /** What it has been busy with, where the CLI has said. A turn says nothing else while it works. */
+        running: { tool: string; elapsedSeconds: number } | undefined;
+      }
+    | undefined;
   parked: { tool: string; isQuestion: boolean; since: string } | undefined;
   /** Mentions waiting for a turn of their own, oldest first. */
   queued: Arrival[];
@@ -528,7 +539,14 @@ export function createConversation({
         log.debug("background tasks", { running: signal.running });
         break;
 
+      case "tool-progress":
+        if (turn !== undefined)
+          turn.running = { tool: signal.toolName, elapsedSeconds: signal.elapsedSeconds, toolUseId: signal.toolUseId };
+        log.debug("a tool is still running", { name: signal.toolName, seconds: signal.elapsedSeconds });
+        break;
+
       case "tool-end":
+        if (turn?.running?.toolUseId === signal.toolUseId) turn.running = undefined;
         log.debug("tool finished", {
           toolUseId: signal.toolUseId,
           error: signal.isError,
@@ -858,6 +876,7 @@ export function createConversation({
       posted: false,
       interrupted: false,
       steers: [],
+      running: undefined,
       compacting,
       compacted: undefined,
     };
@@ -1250,6 +1269,7 @@ export function createConversation({
                 url: turn.mention.url,
                 author: turn.mention.author,
                 steers: turn.steers,
+                running: turn.running,
               },
         parked:
           parked === undefined

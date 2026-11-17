@@ -279,6 +279,11 @@ function howToApprove(): string {
   return `Reply with any of these, and nothing else, to allow it: ${words}. Any other reply refuses it, and what you write is given to the agent as the reason.`;
 }
 
+/** The CLI names `agent_id` on a subagent's request and on nothing else. */
+function whoIsAsking(ask: Ask): string {
+  return ask.agentId === undefined ? "The agent" : "A subagent the agent started";
+}
+
 /**
  * What to post when a turn stops for a person. Written in plain text with code
  * spans only, because the same string goes to GitHub, Slack, and Linear, and
@@ -301,7 +306,7 @@ export function askNotice(ask: Ask): string {
     const on = ask.description === undefined ? "" : ` on ${inlineCode(ask.description)}`;
     const args = describeInput(ask.tool.input);
     const detail = args === "" ? "" : `\n\n\`${args}\``;
-    return `The agent is waiting on \`${ask.tool.name}\`${on} for something only a person can give it.${detail}\n\nReply here with your answer, in your own words: whatever you write is handed to the agent.`;
+    return `${whoIsAsking(ask)} is waiting on \`${ask.tool.name}\`${on} for something only a person can give it.${detail}\n\nReply here with your answer, in your own words: whatever you write is handed to the agent.`;
   }
 
   const bash = bashPhrasing(ask);
@@ -317,7 +322,7 @@ export function askNotice(ask: Ask): string {
       ? ""
       : `\n\nWhy it is asking: ${inlineCode(ask.reason)}`;
 
-  return `The agent needs permission before it can carry on. It wants to run ${what}.${detail}${why}\n\n${howToApprove()}`;
+  return `${whoIsAsking(ask)} needs permission before it can carry on. It wants to run ${what}.${detail}${why}\n\n${howToApprove()}`;
 }
 
 /** Given to `AskUserQuestion` as the tool's result, since the tool itself has nobody to ask. */

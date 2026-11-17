@@ -93,6 +93,7 @@ const canUseTool: Rule = {
         requestId,
         tool: toolRef(request, "tool_name", "tool_use_id", "input"),
         isQuestion: hasNothingToApprove(request),
+        agentId: str(request["agent_id"]),
         title: str(request["title"]),
         description: str(request["description"]),
         reason: str(request["decision_reason"]),
@@ -357,6 +358,23 @@ const streamEvent: Rule = {
   },
 };
 
+/**
+ * The heartbeat the CLI sends for a tool that has run past thirty seconds. Its
+ * own `tool_use_id` is a made-up `<id>-heartbeat-<n>`; `parent_tool_use_id` is
+ * the tool actually running, which is why that is the one read here.
+ */
+const toolProgress: Rule = {
+  name: "tool-progress",
+  shape: `{"type":"tool_progress","tool_name":…,"parent_tool_use_id":…,"elapsed_time_seconds":…,"heartbeat":true}`,
+  match(event) {
+    if (event["type"] !== "tool_progress") return null;
+    const toolName = str(event["tool_name"]);
+    const toolUseId = str(event["parent_tool_use_id"]) ?? str(event["tool_use_id"]);
+    if (toolName === undefined || toolUseId === undefined) return [];
+    return [{ kind: "tool-progress", toolUseId, toolName, elapsedSeconds: num(event["elapsed_time_seconds"]) ?? 0 }];
+  },
+};
+
 const keepAlive: Rule = {
   name: "keep-alive",
   shape: `{"type":"keep_alive"}`,
@@ -397,6 +415,7 @@ export const DEFAULT_RULES: readonly Rule[] = [
   result,
   rateLimit,
   streamEvent,
+  toolProgress,
   keepAlive,
   otherSystem,
 ];

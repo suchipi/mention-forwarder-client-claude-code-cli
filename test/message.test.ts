@@ -57,6 +57,7 @@ function ask(over: Partial<Ask> = {}): Ask {
       toolUseId: "t1",
     },
     isQuestion: false,
+    agentId: undefined,
     title: undefined,
     description: undefined,
     reason: undefined,
@@ -267,6 +268,16 @@ describe("what the thread sees", () => {
     match(notice, /`Write` on notes\.txt/);
     match(notice, /file_path/);
     match(notice, /Reply with any of these, and nothing else, to allow it/);
+  });
+
+  it("says when it is a subagent asking, since the answer is given to the thread either way", () => {
+    const notice = say.askNotice(ask({ agentId: "agent_01" }));
+    match(notice, /A subagent the agent started needs permission/);
+    match(notice, /Reply with any of these, and nothing else, to allow it/);
+  });
+
+  it("says nothing about a subagent when the agent itself asked", () => {
+    match(say.askNotice(ask()), /^The agent needs permission/);
   });
 
   it("puts a shell command in the sentence, where Bash's summary would read as an object", () => {

@@ -40,7 +40,7 @@ function snapshot(over: Partial<ConversationSnapshot> = {}): ConversationSnapsho
       author: "suchipi",
       receivedAt: "2026-08-22T00:00:00.000Z",
     },
-    turn: { startedAt: "2026-08-22T00:00:01.000Z", url: "https://example.com/issues/7#c1", author: "suchipi", steers: [] },
+    turn: { startedAt: "2026-08-22T00:00:01.000Z", url: "https://example.com/issues/7#c1", author: "suchipi", steers: [], running: undefined },
     parked: undefined,
     queued: [],
     mentions: 1,

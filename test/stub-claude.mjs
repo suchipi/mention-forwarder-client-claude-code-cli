@@ -119,6 +119,17 @@ const ASKS = {
       },
     },
   },
+  // A subagent's request, which the CLI marks with an agent_id and nothing else.
+  "subagent-ask": {
+    prose: "stub started a subagent",
+    allowed: "the subagent wrote the file",
+    request: {
+      tool_name: "Write",
+      input: { file_path: "notes.txt", content: "hi" },
+      description: "notes.txt",
+      agent_id: "agent_01HcYt3Qm2n4pR7sV9wXyZ",
+    },
+  },
   // A tool that wants a card of its own and still does real work once somebody
   // says yes, which is what must not be mistaken for a question.
   card: {

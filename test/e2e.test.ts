@@ -1403,6 +1403,23 @@ describe("driving the claude CLI", () => {
     await session.end();
   });
 
+  it("posts a subagent's permission request the same way, and says whose it is", async () => {
+    const dir = workspace();
+    const session = start({
+      dir,
+      scenario: "subagent-ask",
+      args: ["--no-state", "--progress", "final"],
+    });
+
+    const asked = await session.waitFor(session.send("have a subagent write the file"), "needs permission");
+    match(asked, /A subagent the agent started needs permission/);
+    match(asked, /`Write` on notes\.txt/);
+
+    // Answered in the thread like any other, since that is the only place to answer it.
+    match(await session.waitFor(session.send("approve")), /the subagent wrote the file/);
+    await session.end();
+  });
+
   it("records raw events when asked to", async () => {
     const dir = workspace();
     const record = join(dir, "events.jsonl");

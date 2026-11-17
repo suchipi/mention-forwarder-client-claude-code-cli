@@ -103,6 +103,30 @@ const EVENTS: Record<string, RawEvent> = {
       requires_user_interaction: true,
     },
   },
+  subagentAsk: {
+    type: "control_request",
+    request_id: "a0a11a1d-7f38-4e2a-9a6c-2d4a9e1b3c77",
+    request: {
+      subtype: "can_use_tool",
+      tool_name: "Bash",
+      display_name: "Bash",
+      input: { command: "touch probe-made-this.txt", description: "Create empty probe file" },
+      description: "Create empty probe file",
+      permission_suggestions: [],
+      tool_use_id: "toolu_01LSfCKxywhKKL2ybw1pxdaQ",
+      agent_id: "agent_01HcYt3Qm2n4pR7sV9wXyZ",
+    },
+  },
+  toolHeartbeat: {
+    type: "tool_progress",
+    tool_use_id: "toolu_01SfPhhGPCCbyvV2UoPxGbpv-heartbeat-21",
+    tool_name: "Agent",
+    parent_tool_use_id: "toolu_01SfPhhGPCCbyvV2UoPxGbpv",
+    elapsed_time_seconds: 660,
+    heartbeat: true,
+    session_id: "d1e80829-b4a5-43f5-80dd-b4bf454fff59",
+    uuid: "bdd3fa07-74c5-4af9-b38d-672bc90eef03",
+  },
   cancel: { type: "control_cancel_request", request_id: "e344effc-ae25-4db4-b49b-728131ec85a3" },
   controlResponse: { type: "control_response", response: { subtype: "success", request_id: "mfc-1", response: { commands: [] } } },
   controlError: { type: "control_response", response: { subtype: "error", request_id: "mfc-2", error: "unknown subtype" } },
@@ -352,6 +376,28 @@ describe("recognizing what claude says", () => {
     strictEqual(ask.tool.toolUseId, "toolu_013");
     strictEqual(ask.description, "probe2.txt");
     strictEqual(ask.isQuestion, false);
+  });
+
+  it("says nothing about a subagent on a request the agent itself made", () => {
+    const ask = only(EVENTS["permissionAsk"] as RawEvent);
+    strictEqual(ask.kind === "ask" && ask.agentId, undefined);
+  });
+
+  it("reads the subagent off a request one of them made", () => {
+    const ask = only(EVENTS["subagentAsk"] as RawEvent);
+    strictEqual(ask.kind, "ask");
+    if (ask.kind !== "ask") return;
+    strictEqual(ask.tool.name, "Bash");
+    strictEqual(ask.agentId, "agent_01HcYt3Qm2n4pR7sV9wXyZ");
+  });
+
+  it("reads the heartbeat of a tool that is still running, naming the tool and not the heartbeat", () => {
+    const beat = only(EVENTS["toolHeartbeat"] as RawEvent);
+    strictEqual(beat.kind, "tool-progress");
+    if (beat.kind !== "tool-progress") return;
+    strictEqual(beat.toolName, "Agent");
+    strictEqual(beat.toolUseId, "toolu_01SfPhhGPCCbyvV2UoPxGbpv");
+    strictEqual(beat.elapsedSeconds, 660);
   });
 
   it("tells a question apart from a permission request", () => {

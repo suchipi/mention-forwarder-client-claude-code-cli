@@ -34,6 +34,13 @@ export type Signal =
   | { kind: "tool-start"; tool: ToolRef; fromSubagent: boolean }
   | { kind: "tool-end"; toolUseId: string; isError: boolean; summary: string; fromSubagent: boolean }
   /**
+   * A tool that has been running long enough for the CLI to say so, republished
+   * every thirty seconds until it finishes. It is the only thing that tells a
+   * turn gone quiet from one that is stuck, which matters most under
+   * `--progress final`, where nothing is posted until the turn is over.
+   */
+  | { kind: "tool-progress"; toolUseId: string; toolName: string; elapsedSeconds: number }
+  /**
    * How many background tasks the CLI has running, republished in full whenever
    * one starts or finishes. Finishing one is what prompts the agent again, so a
    * turn that ends while any are left is one it can still be brought back to.
@@ -50,6 +57,8 @@ export type Signal =
       tool: ToolRef;
       /** True for a tool whose own card is the interaction, i.e. `AskUserQuestion`. */
       isQuestion: boolean;
+      /** Which subagent wants to run it, where one does. The CLI names it on nothing else. */
+      agentId: string | undefined;
       title: string | undefined;
       description: string | undefined;
       /** Why the ask escalated, when the CLI explains it. May carry ANSI escapes. */

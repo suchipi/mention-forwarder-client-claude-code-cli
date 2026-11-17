@@ -421,7 +421,8 @@ function doing(one) {
   if (one.turn) {
     const steered = asList(one.turn.steers).length;
     const steers = steered === 0 ? "" : ", steered " + steered + "×";
-    return "Working for " + since(one.turn.startedAt) + steers + ".";
+    const on = one.turn.running ? " on " + one.turn.running.tool + ", " + Math.round(one.turn.running.elapsedSeconds / 60) + "m in" : "";
+    return "Working for " + since(one.turn.startedAt) + on + steers + ".";
   }
   return "Idle. Last mention " + since(one.thread && one.thread.receivedAt ? one.thread.receivedAt : one.startedAt) + " ago.";
 }

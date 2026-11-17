@@ -179,7 +179,7 @@ Which of the two a `result` ends is not guessed at: the CLI names an `origin` on
 
 ## Approvals and questions
 
-Permission prompts are routed to this program rather than refused by the CLI, which is what `--permission-prompt-tool stdio` does. What happens next is `--approval`:
+Permission prompts are routed to this program rather than refused by the CLI, which is what `--permission-prompt-tool stdio` does. A tool a subagent wants to run comes out the same way and is posted the same way, saying that a subagent is the one asking, because the answer has to come from the thread either way. What happens next is `--approval`:
 
 | Mode            | A tool that needs permission                                                           | A question the agent asks with `AskUserQuestion`                                                                                                             |
 | --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -625,7 +625,7 @@ One row per conversation — a process that is running a [forked review thread](
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
 | `RUNNING`, `WAITING`, `IDLE`              | A turn is under way; a turn has stopped for a [permission request or a question](#approvals-and-questions); nothing is running.       |
 | The title, linked                         | The issue or PR title, or the Slack channel and the moment that thread started. The link is the comment that most recently mentioned the bot there. |
-| `Working for 2m 14s, steered 1×`          | How long this turn has been going, and how many comments were [steered](#steering-a-running-turn) into it.                            |
+| `Working for 2m 14s on Agent, 11m in`     | How long this turn has run, what it was last busy with, and how many comments were [steered](#steering-a-running-turn) into it.       |
 | `Waiting on Bash for 40s`                 | Which tool, or a question it asked, and how long it has been waiting for somebody to answer in the thread.                            |
 | What it was last asked                    | The words of the mention that most recently reached it, on one line and cut short.                                                    |
 | The model and effort                      | The thread's own, including whatever a [`[model=...]` group](#settings-a-thread-can-change) has changed them to.                      |
