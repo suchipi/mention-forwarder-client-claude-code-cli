@@ -1343,6 +1343,66 @@ describe("driving the claude CLI", () => {
     await session.end();
   });
 
+  it("keeps back a block the read calls the middle of the work", async () => {
+    const dir = workspace();
+    const screened = join(dir, "screened.txt");
+    const session = start({
+      dir,
+      env: { CLAUDE_STUB_SCREEN: "PROGRESS", CLAUDE_STUB_SCREENED: screened },
+      args: ["--no-state", "--progress", "final"],
+    });
+
+    // Ended without waiting, so a block still being read has to hold the
+    // process open rather than be dropped.
+    const reply = session.send("hello");
+    await session.end();
+
+    match(readFileSync(screened, "utf8"), /stub answered turn 1/);
+    const silent = existsSync(reply) ? readFileSync(reply, "utf8") : "";
+    strictEqual(silent.trim(), "");
+  });
+
+  it("posts every block unread with --screen-model off", async () => {
+    const dir = workspace();
+    const session = start({
+      dir,
+      env: { CLAUDE_STUB_SCREEN: "PROGRESS" },
+      args: ["--no-state", "--progress", "final", "--screen-model", "off"],
+    });
+    match(await session.waitFor(session.send("hello")), /stub answered turn 1/);
+    await session.end();
+  });
+
+  it("reads nothing under --progress all, where the thread asked to see the work", async () => {
+    const dir = workspace();
+    const screened = join(dir, "screened.txt");
+    const session = start({
+      dir,
+      env: { CLAUDE_STUB_SCREEN: "PROGRESS", CLAUDE_STUB_SCREENED: screened },
+      args: ["--no-state"],
+    });
+    match(await session.waitFor(session.send("hello")), /stub answered turn 1/);
+    await session.end();
+    ok(!existsSync(screened), "a block was read under --progress all");
+  });
+
+  it("posts a permission request even where what led to it was kept back", async () => {
+    const dir = workspace();
+    const session = start({
+      dir,
+      scenario: "ask",
+      env: { CLAUDE_STUB_SCREEN: "PROGRESS" },
+      args: ["--no-state", "--progress", "final"],
+    });
+
+    const asked = await session.waitFor(session.send("write the file"), "needs permission");
+    // The request is this program's own words rather than the agent's, so it is
+    // never read, and the prose it let out early was.
+    match(asked, /`Write`/);
+    doesNotMatch(asked, /stub is about to write notes\.txt/);
+    await session.end();
+  });
+
   it("records raw events when asked to", async () => {
     const dir = workspace();
     const record = join(dir, "events.jsonl");

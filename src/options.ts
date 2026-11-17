@@ -2,6 +2,7 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { type ConfigFile, ConfigError, readConfigFile } from "./config-file.ts";
 import type { Level } from "./logger.ts";
+import { DEFAULT_SCREEN_MODEL } from "./screen.ts";
 import {
   APPROVAL_MODES,
   EFFORT_LEVELS,
@@ -29,6 +30,8 @@ export type Options = {
   addDirs: string[];
   extraArgs: string[];
   progress: Progress;
+  /** The model that reads a block under `--progress final`, or `off` to read none. */
+  screenModel: string;
   /** How long a parked ask waits for a person. `0` waits forever. */
   askTimeoutMs: number;
   /** Where conversation-to-session ids are remembered, or undefined to remember nothing. */
@@ -61,6 +64,7 @@ export type Flags = {
   "add-dir"?: string[] | undefined;
   "claude-arg"?: string[] | undefined;
   progress?: string | undefined;
+  "screen-model"?: string | undefined;
   "ask-timeout"?: string | undefined;
   "state-file"?: string | undefined;
   "no-state"?: boolean | undefined;
@@ -166,6 +170,7 @@ export function resolveOptions(flags: Flags): Options {
     addDirs: (flags["add-dir"] ?? config.addDirs ?? []).map((one) => resolve(one)),
     extraArgs: flags["claude-arg"] ?? config.claudeArgs ?? [],
     progress: chosenFrom("--progress", flags.progress ?? config.progress, PROGRESS_MODES, "all"),
+    screenModel: flags["screen-model"] ?? config.screenModel ?? DEFAULT_SCREEN_MODEL,
     askTimeoutMs: chooseAskTimeout(flags, config),
     stateFile: flags["no-state"] === true ? undefined : stateFile,
     forkFile: flags["no-state"] === true ? undefined : forkFileFor(stateFile),

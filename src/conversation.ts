@@ -8,6 +8,7 @@ import type { Mention } from "./mention.ts";
 import { applyThreadSettings, type Options } from "./options.ts";
 import type { Rule } from "./patterns.ts";
 import type { Reply } from "./reply.ts";
+import { readsAsAnswer, SCREEN_OFF } from "./screen.ts";
 import type { Remembered, SessionStore } from "./session-store.ts";
 import {
   hasSettings,
@@ -260,9 +261,13 @@ export function createConversation({
   /** Set once no further mentions can arrive, which is what makes a parked ask unanswerable. */
   let inputEnded = false;
   let settledWaiters: (() => void)[] = [];
+  /** Blocks waiting on a read, in the order they were written, so none overtakes one being read. */
+  let posting: Promise<void> = Promise.resolve();
+  /** How many of those there are, which is what keeps the thread from being called settled too early. */
+  let unposted = 0;
 
   function settled(): boolean {
-    return turn === undefined && parked === undefined && waiting.length === 0;
+    return turn === undefined && parked === undefined && waiting.length === 0 && unposted === 0;
   }
 
   function checkSettled(): void {
@@ -272,7 +277,14 @@ export function createConversation({
     for (const resolve of waiters) resolve();
   }
 
-  function post(text: string, isModelProse = false): void {
+  type Posting = {
+    /** Written by the agent rather than by this program, which is what `--progress final` has read. */
+    fromAgent?: boolean;
+    /** Counts as the prose of the prompt now running, which is what the end-of-prompt fallback reads. */
+    countsAsProse?: boolean;
+  };
+
+  function post(text: string, { fromAgent = false, countsAsProse = false }: Posting = {}): void {
     const to = turn?.mention ?? answering;
     if (to === undefined) {
       log.warn("nowhere to post this; this thread has not answered anybody yet", {
@@ -280,9 +292,31 @@ export function createConversation({
       });
       return;
     }
-    reply.append(to.replyFile, text);
     if (turn !== undefined) turn.posted = true;
-    if (isModelProse) postedProse = true;
+    if (countsAsProse) postedProse = true;
+
+    const read = fromAgent && current.progress === "final" && options.screenModel !== SCREEN_OFF;
+    // Nothing ahead of it to keep order with, so it goes where it always went.
+    if (!read && unposted === 0) {
+      reply.append(to.replyFile, text);
+      return;
+    }
+
+    const { replyFile } = to;
+    const binary = current.binary;
+    unposted += 1;
+    posting = posting
+      .then(async () => {
+        if (!read || (await readsAsAnswer({ binary, model: options.screenModel, log }, text))) {
+          reply.append(replyFile, text);
+          return;
+        }
+        log.info("kept a block out of the thread: it reads as the middle of the work", { text: asOneLine(text) });
+      })
+      .finally(() => {
+        unposted -= 1;
+        checkSettled();
+      });
   }
 
   /** What this conversation is filed under, which is its own key when it was split off another thread. */
@@ -356,7 +390,7 @@ export function createConversation({
     // the fallback that posts it reads that flag — but remembered, in case these
     // turn out to have been its last words after all.
     flushed = blocks.at(-1)?.trim();
-    for (const block of blocks) post(block);
+    for (const block of blocks) post(block, { fromAgent: true });
   }
 
   function park(ask: Ask): void {
@@ -468,7 +502,7 @@ export function createConversation({
           break;
         }
         log.info("agent", { text: signal.text });
-        if (current.progress === "all") post(signal.text, true);
+        if (current.progress === "all") post(signal.text, { fromAgent: true, countsAsProse: true });
         else held.push(signal.text);
         break;
       }
@@ -633,7 +667,7 @@ export function createConversation({
     if (words === "") log.debug("a prompt this program did not start had nothing to say", { why });
     else {
       log.info("posting what the CLI's own prompt brought the agent back to say", { why, chars: words.length });
-      post(words, true);
+      post(words, { fromAgent: true, countsAsProse: true });
     }
     endOfPrompt();
   }
@@ -688,7 +722,7 @@ export function createConversation({
         post(say.failureNotice(detail));
     } else if (!postedProse) {
       const words = answerOf(end);
-      if (words !== "") post(words, true);
+      if (words !== "") post(words, { fromAgent: true, countsAsProse: true });
     }
 
     if (end.denials.length > 0 && current.approval === "deny")
@@ -1349,6 +1383,8 @@ export function createConversation({
       turn = undefined;
       answering = undefined;
       endOfPrompt();
+      // A block still being read is one the thread is owed.
+      await posting;
     },
   };
 }

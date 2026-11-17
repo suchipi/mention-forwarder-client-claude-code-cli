@@ -7,10 +7,27 @@
 import { appendFileSync, writeFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 
+const argv = process.argv.slice(2);
+
+// The one-shot run that reads a block under --progress final, which asks for a
+// single JSON result rather than the stream the rest of this speaks.
+if (argv[argv.indexOf("--output-format") + 1] === "json") {
+  const screened = process.env.CLAUDE_STUB_SCREENED;
+  if (screened !== undefined) appendFileSync(screened, `${argv.at(-1)}\n---\n`);
+  const says = process.env.CLAUDE_STUB_SCREEN ?? "FINAL";
+  if (says === "fail") {
+    process.stderr.write("stub was asked to fail the read\n");
+    process.exit(1);
+  }
+  process.stdout.write(
+    `${JSON.stringify({ type: "result", subtype: "success", is_error: false, result: says })}\n`,
+  );
+  process.exit(0);
+}
+
 const scenario = process.env.CLAUDE_STUB_SCENARIO ?? "plain";
 const argvFile = process.env.CLAUDE_STUB_ARGV_FILE;
-if (argvFile !== undefined)
-  writeFileSync(argvFile, JSON.stringify(process.argv.slice(2)));
+if (argvFile !== undefined) writeFileSync(argvFile, JSON.stringify(argv));
 
 const resumed = process.argv
   .slice(2)

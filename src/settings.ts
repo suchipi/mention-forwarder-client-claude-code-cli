@@ -99,6 +99,8 @@ const PROCESS_SETTINGS: Record<string, string> = {
     "How `claude`'s output is read is settled once, before any thread of this process starts.",
   recordFile:
     "It is one file of raw events for this process, not for one thread of it.",
+  screenModel:
+    "One cheap model reads for every thread of this process. Write `[progress=all]` to stop a thread being read at all.",
   webPort:
     "One web view lists every conversation on this machine, so no one thread owns the port.",
   logLevel:

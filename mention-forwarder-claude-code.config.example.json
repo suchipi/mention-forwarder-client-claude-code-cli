@@ -12,6 +12,7 @@
   "addDirs": [],
   "claudeArgs": [],
   "progress": "all",
+  "screenModel": "haiku",
   "askTimeoutSeconds": 0,
   "webPort": 4100,
   "stateFile": "./sessions.json",

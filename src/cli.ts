@@ -8,6 +8,7 @@ import { readMentions } from "./mention.ts";
 import { DEFAULT_WEB_PORT, defaultStateFile, liveDirectory, resolveOptions } from "./options.ts";
 import { loadRules } from "./patterns.ts";
 import { createReply } from "./reply.ts";
+import { DEFAULT_SCREEN_MODEL, SCREEN_OFF } from "./screen.ts";
 import { createSessionStore } from "./session-store.ts";
 import { createThreads } from "./threads.ts";
 import { PROCESS_ONLY_SETTINGS } from "./settings.ts";
@@ -68,6 +69,10 @@ Options:
   --claude-arg <arg>        Passed to claude untouched (repeatable)
   --progress <mode>         all   post what the agent says as it says it (default)
                             final post only its answer, once the turn is done
+  --screen-model <name>     Under --progress final, the model shown each block the
+                            agent wrote, to say whether it is the answer or a note
+                            written while the work went on; the notes are left out
+                            (default ${DEFAULT_SCREEN_MODEL}, and "${SCREEN_OFF}" posts every block unread)
   --ask-timeout <seconds>   Refuse a waiting request if nobody answers in this
                             long (default 0, which waits forever)
   --state-file <path>       Where conversation-to-session ids are remembered
@@ -139,6 +144,7 @@ async function main(): Promise<void> {
       "add-dir": { type: "string", multiple: true },
       "claude-arg": { type: "string", multiple: true },
       progress: { type: "string" },
+      "screen-model": { type: "string" },
       "ask-timeout": { type: "string" },
       "state-file": { type: "string" },
       "no-state": { type: "boolean" },
@@ -192,6 +198,7 @@ async function main(): Promise<void> {
     approval: options.approval,
     permissionMode: options.permissionMode ?? "the default",
     progress: options.progress,
+    screenModel: options.screenModel,
     stateFile: options.stateFile ?? "off",
     forkFile: forks.path ?? "off",
     patterns: options.patternsFile ?? "built in",

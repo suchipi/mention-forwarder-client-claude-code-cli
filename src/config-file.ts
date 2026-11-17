@@ -24,6 +24,8 @@ export type ConfigFile = {
   /** Passed to `claude` untouched, after everything this program sets. */
   claudeArgs?: string[];
   progress?: string;
+  /** The model that reads a block under `progress: "final"`, or `"off"` to read none. */
+  screenModel?: string;
   askTimeoutSeconds?: number;
   /** Port the list of running conversations is served on, to local addresses only. `0` serves nothing. */
   webPort?: number;
@@ -47,6 +49,7 @@ const STRING_FIELDS = [
   "allowedTools",
   "disallowedTools",
   "progress",
+  "screenModel",
   "stateFile",
   "patternsFile",
   "recordFile",
