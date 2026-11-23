@@ -1,6 +1,7 @@
 import { APPROVALS } from "./answer.ts";
 import type { Mention } from "./mention.ts";
 import { describeSettings, type ApprovalMode, type ThreadSettings } from "./settings.ts";
+import { linearThreadKey } from "./linear-thread.ts";
 import { reviewThreadKey } from "./review-thread.ts";
 import type { Denial, Signal } from "./signals.ts";
 
@@ -363,18 +364,20 @@ function answeredToTheConversation(mention: Mention): boolean {
  * Whether an answer to one of these mentions is posted where an answer to the
  * other would be.
  *
- * Two comments in one GitHub review thread are the other way this happens, and
- * it holds whether or not that thread has [forked](../README.md#forking-a-review-thread):
- * mention-forwarder answers a review comment by replying to it, and GitHub puts
- * that reply in the thread the comment is in, so both answers land in the thread
- * both were written in. Only the webhook payload says which thread that is, so a
- * comment that cannot be placed in one keeps its pointer.
+ * Two comments in one thread are the other way this happens. On GitHub that is a
+ * review thread, and it holds whether or not the thread has
+ * [forked](../README.md#forking-a-review-thread): mention-forwarder answers a
+ * review comment by replying to it, and GitHub puts that reply in the thread the
+ * comment is in, so both answers land in the thread both were written in. On
+ * Linear it is a comment thread on the ticket, which works the same way. Only the
+ * webhook payload says which thread either is in, so a comment that cannot be
+ * placed in one keeps its pointer.
  */
 function answeredTogether(one: Mention, other: Mention): boolean {
   if (one.conversationKey !== other.conversationKey) return false;
   if (answeredToTheConversation(one) && answeredToTheConversation(other)) return true;
-  const thread = reviewThreadKey(one);
-  return thread !== undefined && thread === reviewThreadKey(other);
+  const thread = reviewThreadKey(one) ?? linearThreadKey(one);
+  return thread !== undefined && thread === (reviewThreadKey(other) ?? linearThreadKey(other));
 }
 
 /**

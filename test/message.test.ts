@@ -36,6 +36,17 @@ function reviewComment(id: number, root?: number): Mention {
   });
 }
 
+/** A Linear comment on the same ticket, as its webhook payload places it. */
+function linearComment(id: string, root?: string): Mention {
+  return like({
+    platform: "linear",
+    kind: "comment",
+    conversationKey: "linear:9f2c1e40",
+    url: `https://linear.app/acme/issue/ENG-1#comment-${id}`,
+    raw: { data: { id, ...(root === undefined ? {} : { parentId: root }) } },
+  });
+}
+
 function ask(over: Partial<Ask> = {}): Ask {
   return {
     kind: "ask",
@@ -416,16 +427,18 @@ describe("what the thread sees", () => {
     doesNotMatch(say.steeredNotice(reviewComment(100), unplaceable) ?? "", /\[fork\]/);
   });
 
-  it("points a steered Linear comment at it too, each being answered under itself", () => {
-    const started = like({
-      platform: "linear",
-      kind: "comment",
-      conversationKey: "linear:9f2c1e40",
-      url: "https://linear.app/acme/issue/ENG-1#comment-a",
-    });
-    const steered = { ...started, url: `${started.url}b` };
+  it("points a steered Linear comment at the answer, which is in another thread on the ticket", () => {
+    // Every comment on a ticket reaches one session, so a comment written in one
+    // thread can steer a turn that started in another, and only this says so.
+    const notice = say.steeredNotice(linearComment("a"), linearComment("c"));
+    ok(notice?.includes("https://linear.app/acme/issue/ENG-1#comment-a"));
+  });
 
-    ok(say.steeredNotice(started, steered)?.includes(started.url));
+  it("says nothing to a Linear comment steered from the thread the answer lands in", () => {
+    // mention-forwarder answers a Linear comment under the thread it was written
+    // in, so the steering comment is already reading where the answer is coming.
+    strictEqual(say.steeredNotice(linearComment("a"), linearComment("b", "a")), undefined);
+    strictEqual(say.steeredNotice(linearComment("b", "a"), linearComment("a")), undefined);
   });
 
   it("says nothing when the answer is coming to the thread it would be posted in", () => {
