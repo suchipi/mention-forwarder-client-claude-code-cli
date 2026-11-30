@@ -255,6 +255,8 @@ export function createConversation({
   let flushed: string | undefined;
   /** Whether the model's own prose has been posted for the prompt now running, which decides that fallback. */
   let postedProse = false;
+  /** How many background tasks the CLI has running, which is what will bring the agent back to say more. */
+  let backgroundTasks = 0;
   const waiting: Mention[] = [];
   /** The mention that most recently reached this process, which is what names the thread. */
   let thread: Thread | undefined;
@@ -306,9 +308,14 @@ export function createConversation({
     fromAgent?: boolean;
     /** Counts as the prose of the prompt now running, which is what the end-of-prompt fallback reads. */
     countsAsProse?: boolean;
+    /** Whether the thread hears something else whatever the read decides, which is what makes keeping a block back safe. */
+    moreToCome?: boolean;
   };
 
-  function post(text: string, { fromAgent = false, countsAsProse = false }: Posting = {}): void {
+  function post(
+    text: string,
+    { fromAgent = false, countsAsProse = false, moreToCome = false }: Posting = {},
+  ): void {
     const to = turn?.mention ?? answering;
     if (to === undefined) {
       log.warn("nowhere to post this; this thread has not answered anybody yet", {
@@ -319,7 +326,7 @@ export function createConversation({
     if (turn !== undefined) turn.posted = true;
     if (countsAsProse) postedProse = true;
 
-    const read = fromAgent && current.progress === "final" && options.screenModel !== SCREEN_OFF;
+    const read = fromAgent && moreToCome && current.progress === "final" && options.screenModel !== SCREEN_OFF;
     // Nothing ahead of it to keep order with, so it goes where it always went.
     if (!read && unposted === 0) {
       reply.append(to.replyFile, text);
@@ -414,7 +421,8 @@ export function createConversation({
     // the fallback that posts it reads that flag — but remembered, in case these
     // turn out to have been its last words after all.
     flushed = blocks.at(-1)?.trim();
-    for (const block of blocks) post(block, { fromAgent: true });
+    // The request that let these out is posted straight after, so the thread hears something either way.
+    for (const block of blocks) post(block, { fromAgent: true, moreToCome: true });
   }
 
   function park(ask: Ask): void {
@@ -549,6 +557,7 @@ export function createConversation({
       case "background-tasks":
         // Nothing waits on this. What the agent says when one finishes is posted
         // when it says it, so a task that never finishes holds up nothing.
+        backgroundTasks = signal.running;
         log.debug("background tasks", { running: signal.running });
         break;
 
@@ -702,7 +711,7 @@ export function createConversation({
     if (words === "") log.debug("a prompt this program did not start had nothing to say", { why });
     else {
       log.info("posting what the CLI's own prompt brought the agent back to say", { why, chars: words.length });
-      post(words, { fromAgent: true, countsAsProse: true });
+      post(words, { fromAgent: true, countsAsProse: true, moreToCome: backgroundTasks > 0 });
     }
     endOfPrompt();
   }
@@ -765,7 +774,7 @@ export function createConversation({
         post(say.failureNotice(detail));
     } else if (!postedProse) {
       const words = answerOf(end);
-      if (words !== "") post(words, { fromAgent: true, countsAsProse: true });
+      if (words !== "") post(words, { fromAgent: true, countsAsProse: true, moreToCome: backgroundTasks > 0 });
     }
 
     if (end.denials.length > 0 && current.approval === "deny")
@@ -791,6 +800,7 @@ export function createConversation({
 
   function onExit(code: number | null, signal: NodeJS.Signals | null): void {
     claude = undefined;
+    backgroundTasks = 0;
     endOfPrompt();
     if (parked !== undefined) {
       if (parked.timer !== undefined) clearTimeout(parked.timer);

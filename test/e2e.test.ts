@@ -1348,18 +1348,52 @@ describe("driving the claude CLI", () => {
     const screened = join(dir, "screened.txt");
     const session = start({
       dir,
-      env: { CLAUDE_STUB_SCREEN: "PROGRESS", CLAUDE_STUB_SCREENED: screened },
+      scenario: "background",
+      env: {
+        CLAUDE_STUB_SCREEN: "PROGRESS",
+        CLAUDE_STUB_SCREENED: screened,
+        CLAUDE_STUB_BACKGROUND: "doomed",
+      },
       args: ["--no-state", "--progress", "final"],
     });
 
     // Ended without waiting, so a block still being read has to hold the
     // process open rather than be dropped.
-    const reply = session.send("hello");
+    const reply = session.send("kick something off");
     await session.end();
 
-    match(readFileSync(screened, "utf8"), /stub answered turn 1/);
+    match(readFileSync(screened, "utf8"), /stub started something in the background/);
     const silent = existsSync(reply) ? readFileSync(reply, "utf8") : "";
     strictEqual(silent.trim(), "");
+  });
+
+  it("posts a block nothing is going to follow, whatever the read makes of it", async () => {
+    const dir = workspace();
+    const screened = join(dir, "screened.txt");
+    const session = start({
+      dir,
+      env: { CLAUDE_STUB_SCREEN: "PROGRESS", CLAUDE_STUB_SCREENED: screened },
+      args: ["--no-state", "--progress", "final"],
+    });
+
+    match(await session.waitFor(session.send("hello")), /stub answered turn 1/);
+    await session.end();
+    ok(!existsSync(screened), "the last word of a turn was read");
+  });
+
+  it("keeps back the note that started a task and posts what finishing it brought the agent back to say", async () => {
+    const dir = workspace();
+    const session = start({
+      dir,
+      scenario: "background",
+      env: { CLAUDE_STUB_SCREEN: "PROGRESS" },
+      args: ["--no-state", "--progress", "final"],
+    });
+
+    const body = await session.waitFor(session.send("kick something off"), "stub finished");
+    doesNotMatch(body, /stub started something in the background/);
+    match(body, /stub finished the background thing/);
+    await session.end();
   });
 
   it("posts every block unread with --screen-model off", async () => {
