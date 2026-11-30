@@ -634,6 +634,7 @@ What it shows is Claude Code's own transcript, the `~/.claude/projects/<project>
 
 | Shown                  | Read as                                                                                                              |
 | ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| The time, to the right | When Claude Code wrote that down, to the second. Hover it for the date as well, since a session can run for days. |
 | `From the thread`      | A mention, in a shaded box, worded as the agent was given it, which on the first one is [the whole opening message](#what-the-agent-is-told). |
 | Plain text             | What the agent said. Under `--progress all` the thread was posted this as it arrived; under `final`, only the last of it. |
 | `Thinking`             | Its reasoning, dimmed, on a model that writes it down.                                                                |

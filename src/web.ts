@@ -524,6 +524,9 @@ const TRANSCRIPT_PAGE = `<!doctype html>
   .person { margin-top: .75rem; padding: .7rem .9rem; background: var(--soft); border-radius: 10px; }
   #log > .person:first-child { margin-top: 0; }
   .who { margin: 0 0 .3rem; display: flex; gap: .5rem; color: var(--dim); font-size: .75rem; }
+  .at { margin-left: auto; white-space: nowrap; color: var(--dim); font-size: .75rem; font-variant-numeric: tabular-nums; }
+  .agent { display: flex; align-items: baseline; gap: .75rem; }
+  .agent > div { flex: 1; min-width: 0; }
   pre.prose { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; line-height: 1.6; }
   .thought pre.prose, .result pre.prose { color: var(--dim); }
   .head {
@@ -544,7 +547,7 @@ const TRANSCRIPT_PAGE = `<!doctype html>
   .thought .head { margin-bottom: .3rem; }
   .icon { flex: none; width: 1rem; height: 1rem; color: var(--dim); }
   .icon svg { display: block; width: 100%; height: 100%; }
-  .chevron { margin-left: auto; transition: transform .15s; }
+  .chevron { transition: transform .15s; }
   .call.open .chevron { transform: rotate(90deg); }
   .call.failed > .head > .icon:first-child { color: var(--failed); }
   .chip {
@@ -580,7 +583,7 @@ const TRANSCRIPT_PAGE = `<!doctype html>
   .body { display: none; }
   .call.open .body { display: grid; gap: .6rem; }
   .body p { margin: 0; }
-  .label { margin: 0 0 .25rem; color: var(--dim); font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
+  .label { margin: 0 0 .25rem; display: flex; gap: .5rem; color: var(--dim); font-size: .72rem; letter-spacing: .04em; text-transform: uppercase; }
   pre.code {
     margin: 0;
     white-space: pre-wrap;
@@ -685,9 +688,16 @@ function icon(which) {
   return holder;
 }
 
-function when(at) {
+/** Always a node, never undefined: the auto left margin on .at is what pushes a call head's chevron to the right. */
+function stamp(at) {
+  const node = element("time", "at");
   const parsed = Date.parse(at);
-  return Number.isFinite(parsed) ? new Date(parsed).toLocaleTimeString() : "";
+  if (!Number.isFinite(parsed)) return node;
+  const happened = new Date(parsed);
+  node.textContent = happened.toLocaleTimeString();
+  node.dateTime = at;
+  node.title = happened.toLocaleString();
+  return node;
 }
 
 function text(value) {
@@ -794,7 +804,6 @@ function call(one) {
   const node = element("div", "moment call");
   const head = element("button", "head");
   head.type = "button";
-  head.title = when(one.at);
   head.setAttribute("aria-expanded", "false");
   head.append(icon(how.icon), element("span", null, how.title));
   if (how.file) {
@@ -806,7 +815,7 @@ function call(one) {
   const marks = element("span", "marks");
   const chevron = icon("chevron");
   chevron.classList.add("chevron");
-  head.append(marks, chevron);
+  head.append(marks, stamp(one.at), chevron);
   node.append(head);
 
   if (how.line) {
@@ -841,8 +850,7 @@ function call(one) {
 function headed(className, iconName, label, at) {
   const node = element("div", "moment " + className);
   const head = element("p", "head");
-  head.title = when(at);
-  head.append(icon(iconName), element("span", null, label));
+  head.append(icon(iconName), element("span", null, label), stamp(at));
   node.append(head);
   return node;
 }
@@ -860,7 +868,9 @@ function answer(one) {
     asked.node.classList.add("failed");
     asked.marks.replaceChildren(element("span", "tag failed", "failed"));
   }
-  asked.output.replaceChildren(element("p", "label", one.failed ? "What went wrong" : "What came back"));
+  const label = element("p", "label", one.failed ? "What went wrong" : "What came back");
+  label.append(stamp(one.at));
+  asked.output.replaceChildren(label);
   if (one.text === "") asked.output.append(element("p", "pending", "Nothing."));
   else asked.output.append(block("code output", one.text, one.cut));
   return undefined;
@@ -882,13 +892,12 @@ function moment(one) {
   if (one.from === "person") {
     const node = element("div", "moment person");
     const who = element("p", "who");
-    who.append(element("span", null, "From the thread"), element("span", null, when(one.at)));
+    who.append(element("span", null, "From the thread"), stamp(one.at));
     node.append(who, block("prose", one.text, one.cut));
     return node;
   }
   const node = element("div", "moment agent");
-  node.title = when(one.at);
-  node.append(block("prose", one.text, one.cut));
+  node.append(block("prose", one.text, one.cut), stamp(one.at));
   return node;
 }
 
@@ -915,8 +924,8 @@ function arrival(entry) {
   const who = element("p", "who");
   who.append(
     element("span", null, "From " + (entry.mention.author || "the thread")),
-    element("span", null, when(entry.mention.at)),
     element("span", "tag", entry.why),
+    stamp(entry.mention.at),
   );
   node.append(who);
   if (entry.mention.text) node.append(block("prose", entry.mention.text));
