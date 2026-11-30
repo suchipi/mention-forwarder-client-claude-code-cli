@@ -48,7 +48,7 @@ export type Parsed = {
   problem?: string;
 };
 
-const GROUP = /\[([^\]\n]*)\]/g;
+const GROUP = /\\?\[([^\]\n]*?)\\?\]/g;
 const SLASH = /^\/([a-z]+)$/i;
 const CODE = /(`+)[\s\S]*?\1/g;
 
@@ -93,6 +93,9 @@ function withoutGroup(text: string, at: number, length: number): string {
  * can be written here, so a thread can be put on anything the process was started
  * on. Names are matched without regard to case; which values a setting takes is
  * the setting's own business.
+ *
+ * Linear's editor hands a comment's brackets back escaped, as `\[clear\]`, so a
+ * group reads the same way with the backslashes as without them.
  *
  * Anything else in brackets is left alone and passed to the agent as written,
  * because a comment may well carry `[WIP]` or `[bug]` and mean nothing by it. The

@@ -191,6 +191,30 @@ describe("where in the mention the group is written", () => {
   });
 });
 
+describe("a group whose brackets came back escaped", () => {
+  it("reads one written in Linear, which escapes them on its way out", () => {
+    const parsed = parseDirective("\\[clear,effort=max\\] Using the info in this Linear thread, open a draft PR fixing this issue");
+    deepStrictEqual(parsed.directive, { settings: { effort: "max" }, clear: true });
+    strictEqual(parsed.rest, "Using the info in this Linear thread, open a draft PR fixing this issue");
+    strictEqual(parsed.problem, undefined);
+  });
+
+  it("reads a bare word that way too, and one written last as well as first", () => {
+    deepStrictEqual(parseDirective("\\[stop\\]").directive, { settings: {}, interrupt: true });
+    const parsed = parseDirective("have a look at this \\[model=opus\\]");
+    deepStrictEqual(parsed.directive, { settings: { model: "opus" } });
+    strictEqual(parsed.rest, "have a look at this");
+  });
+
+  it("leaves escaped brackets of somebody else's alone, as it does unescaped ones", () => {
+    for (const body of ["\\[WIP\\] fix the test", "the config \\[fixes=#12\\] says so"]) {
+      deepStrictEqual(parseDirective(body).directive, { settings: {} }, body);
+      strictEqual(parseDirective(body).rest, body);
+      strictEqual(parseDirective(body).problem, undefined, body);
+    }
+  });
+});
+
 describe("the [interrupt] word", () => {
   it("takes any of the words it documents, whatever their case", () => {
     for (const word of ["interrupt", "stop", "int", "STOP", "Interrupt"]) {
